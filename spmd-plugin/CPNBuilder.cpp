@@ -27,6 +27,7 @@
 #include <llvm/Support/TimeProfiler.h>
 
 // TODO make sure that this function can return false in case the net is not built so that the plugin can stop before starting the analysis
+// TODO probably make return tupe std::optional
 CPNNet CPNBuilder::build(const int mpi_size, const std::unordered_map<int, std::vector<SPMDCall>> &mpi_operations)
 {
     // llvm::TimeTraceScope TimeScope("SPMDClang-CPNBuilder");
@@ -62,31 +63,33 @@ CPNNet CPNBuilder::build(const int mpi_size, const std::unordered_map<int, std::
     for(auto &[rank, ops] : operations) {
         auto op = ops.front();
         auto func_name = op.expr->getDirectCallee()->getNameAsString();
-        if(func_name == "MPI_Init") {
-            ops.erase(ops.begin());
-        } else {
-            // TODO Better error message for user
+        if(func_name != "MPI_Init") {
+            // TODO Better error message for user probably make it a Diagnostic
+            // TODO probably fail the net creation at this step and abort
             error_print("MPI_Init not found as first operation in rank " + std::to_string(rank) + "\n");
             all_init = false;
         }
     }
-    // TODO implement this with all the other transition types
+    // MPI_Init is a special transition because it starts from the "Start" place
+    // It is assumed that it will be able to fire immediately because the previous code makes sure
+    // that all processes have MPI_Init as their first MPI operation
     if(all_init) {
         auto op = operations.begin()->second.front();
-        // TODO add this the correct way in the future
         auto transition = CPNTransition("MPI_Init", CPNGuard(CPNGuardKind::Init, {}), "all", op.expr);
         net.add_transition(transition);
         net.add_in_arc("Start", transition.name(), "i");
 
         // Add outgoing arcs from MPI_Init for all processes
-        for(const auto &[rank, ops] : operations) {
+        for(auto &[rank, ops] : operations) {
+            // remove the MPI_Init op from each queue
+            ops.erase(ops.begin());
             auto op = ops.front();
             auto expr = to_marker_expression(op, transition.id());
             net.add_out_arc(transition.name(), "P" + std::to_string(rank), expr);
         }
     }
 
-    // Add all but the MPI_Finalize operations for all processes
+    // Add all other operations to the net
     for(auto &[rank, ops] : operations) {
         while(ops.size() > 0) {
             auto op = ops.front();
@@ -94,38 +97,6 @@ CPNNet CPNBuilder::build(const int mpi_size, const std::unordered_map<int, std::
             add_operation(net, rank, op, ops);
         }
     }
-
-    // // Check if all processes have MPI_Finalize as their last operation
-    // bool all_finalize = true;
-    // for(auto &[rank, ops] : operations) {
-    //     auto op = ops.front();
-    //     auto func_name = op.expr->getDirectCallee()->getNameAsString();
-    //     if(func_name != "MPI_Finalize") {
-    //         error_print("MPI_Finalize not found as last operation in rank " + std::to_string(rank) + "\n");
-    //         all_finalize = false;
-    //     }
-    // }
-    // // TODO implement this with all the other transition types
-    // if(all_finalize) {
-    //     std::unordered_map<std::string, CPNExpression> guard_expression;
-    //     for(const auto &[rank, ops] : operations) {
-    //         auto s = "f" + std::to_string(rank);
-    //         auto expr = CPNExpression(CPNToken(TokenKind::FinalizeMarker, -1, {}));
-    //         guard_expression.insert(std::make_pair(s, expr));
-    //     }
-    //
-    //     auto op = operations.begin()->second.front();
-    //     // TODO add this the correct way in the future
-    //     auto transition = CPNTransition("MPI_Finalize", CPNGuard(CPNGuardKind::Finalize, guard_expression), "all", op.expr);
-    //     net.add_transition(transition);
-    //
-    //     for(const auto &[rank, ops] : operations) {
-    //         net.add_in_arc("P" + std::to_string(rank), transition.name(), "f" + std::to_string(rank));
-    //     }
-    //
-    //     auto expr = CPNExpression(CPNToken(TokenKind::FinalizeMarker, transition.id(), {}));
-    //     net.add_out_arc(transition.name(), "End", expr);
-    // } 
 
     return net;
 }
