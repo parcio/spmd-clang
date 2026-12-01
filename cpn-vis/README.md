@@ -1,4 +1,24 @@
-# Getting Started with our PetriNet Simulation
+# CPN-Visualization
+
+## Licensing
+
+cfg-vis - A browser based visualization tool for SPMDClang's different CFG formats
+Copyright (C) 2026-2026 Elena Lobes
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Lesser General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+## Usage
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
@@ -12,9 +32,9 @@ npm install elkjs
 npm install elk  
 npm install @xyflow/react  
 
-
 ### `npm run dev`
-Sets up a local development server, enabling real-time code changes and instant feedback.   
+
+Sets up a local development server, enabling real-time code changes and instant feedback.
 
 Put the JSON files in the data folder
 
