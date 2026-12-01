@@ -10,7 +10,6 @@ import {
   } from 'reactflow';
 
 import { cfgFile, hierarchyNode, process as process_graph_data, graphData, nestedNode, functionDimension, process } from "./store_util";
-import { node } from "prop-types";
 
 export type AppState = {
     cfgFiles: cfgFile[],
@@ -19,12 +18,15 @@ export type AppState = {
     selectedLayout: string,
     autoLayout: boolean,
     selectedMode: string,
+    maxNodeHeight: number,
+    maxNodeWidth: number,
     setSelectedLayout: (layout: string) => void,
     setAutoLayout: (enabled: boolean) => void,
-    setSelectedMode: (mode: string) => void,
+    setSelectedMode: (graphId: number, mode: string) => void,
+    setMaxNodeHeight: (height: number) => void,
+    setMaxNodeWidth: (width: number) => void,
     loadData: (fileName : string, graphNodes : [], graphEdges : [], fileHandle : FileSystemFileHandle) => void;
     addProcessInformation: (fileName : string, processes : process[], fileHandle : FileSystemFileHandle) => void;
-    showProcessNodes: (graphId: number, selectedMode: string) => void;
     updateData: (graphId: number, graphNodes : [], graphEdges : [], graphProcesses : process[]) => void;
     rename: (graphId:number, fileName :string) => void;
     removeData: (graphId:number) => void;
@@ -174,7 +176,7 @@ function duplicateProcessComponents(nodes: Node[], groups: hierarchyNode[], edge
           const cgi_evaluated_text = original.data?.text ? original.data.text.map((line, idx) => {
             return {
               no: line.no,
-              content:  original.data.text[idx].content + " \\\\ " + node.evaluated[idx]
+              content:  original.data.text[idx].content + " \/\/ " + node.evaluated[idx]
             }
           }) : [];
 
@@ -191,8 +193,8 @@ function duplicateProcessComponents(nodes: Node[], groups: hierarchyNode[], edge
               y: (original.position?.y ?? 0),
             },
             parentId: dupParentId,
-            hidden: false,
-            active: true,
+            hidden: true,
+            active: false,
             style: {
               ...(original.style ?? {}),
               opacity: 1,
@@ -261,7 +263,7 @@ function duplicateProcessComponents(nodes: Node[], groups: hierarchyNode[], edge
               y: (originalFunctionNode.position?.y ?? 0),
             },
             parentId: dupParentId,
-            hidden: false,
+            hidden: true,
             active: false
           } as Node;
           duplicateNodes.push(dupNode);
@@ -334,98 +336,18 @@ const useStore = create<AppState>((set, get) => ({
   cfgFiles: [],
   cgiFiles: [],
   graphData: [],
-  selectedLayout: "",
-  autoLayout: false,
+  selectedLayout: "dagre",
+  autoLayout: true,
   selectedMode: "overview",
+  maxNodeHeight: 200,
+  maxNodeWidth: 600,
   setSelectedLayout: (layout: string) => {
     set({ selectedLayout: layout });
   },
   setAutoLayout: (enabled: boolean) => {
     set({ autoLayout: enabled });
   },
-  setSelectedMode: (mode: string) => {
-    set({ selectedMode: mode });
-  },
-  loadData: (fileName : string, graphNodes : [], graphEdges : [], fileHandle : FileSystemFileHandle) => {
-
-    if(fileName == undefined || graphNodes.length == 0){
-      console.error("Fehler beim Einlesen der Graphdaten von " + fileName + " in den Zustandsspeicher.")
-      return -1;
-    }
-
-    if(get().cfgFiles.find(file => file.fileName === fileName)) {
-      alert("The data file " + fileName + " was already loaded. Please delete or rename the existing file before loading it again.")
-      return -1;
-    }
-
-    let graphId = get().graphData.length;
-
-      const _fileName : cfgFile = {graphId: graphId, fileName: fileName, fileHandle: fileHandle};
-
-      // lineare Sortierung von Knotendaten und Hierarchie
-      const { data, groups } = process_graph_data(graphNodes);
-
-      let nodeIds = data.map((nd) => nd.id);
-      let edges : Edge[] = [];
-      graphEdges.forEach((edg : Edge) => {
-        if(nodeIds.includes(edg.source) && nodeIds.includes(edg.target)) {
-          edges.push(edg);
-        }
-      })
-
-      const graphData : graphData = {
-        graphId : graphId,
-        nodes : data,
-        groups : groups,
-        edges : edges, 
-        processes : [],
-        duplicates_calculated: false
-      }
-
-      let cfgData_arr = get().graphData.concat(graphData);
-      let cfgFile_arr = get().cfgFiles.concat(_fileName);
-
-    set({
-      cfgFiles : cfgFile_arr,
-      graphData: cfgData_arr
-    }) 
-  },
-  addProcessInformation: (fileName : string, processes : process[], fileHandle : FileSystemFileHandle) => {
-
-    // 1. search in cfgFile_arr for filename (program name)
-    let cfg_index = get().cfgFiles.findIndex(file => (file.fileName.slice(0, file.fileName.length-9) === fileName.slice(0, fileName.length-9)));
-
-    // 2. duplicate nodes, edges and groups for process-visualization
-    const graphDataEntry = get().graphData[cfg_index];
-    const { duplicateNodes, duplicateGroups, duplicateEdges } = duplicateProcessComponents(graphDataEntry.nodes, graphDataEntry.groups, graphDataEntry.edges, processes);
-
-    // 3. add cgi data to corresponding graphData entry
-    let _graphData = get().graphData;
-    let _graphDataEntry = _graphData[cfg_index];
-
-    const newGraphDataEntry = {
-      ..._graphDataEntry,
-      processes: processes,
-      nodes: [...graphDataEntry.nodes, ...duplicateNodes],
-      groups: [...graphDataEntry.groups.filter((group) => group.id !== "main"), ...duplicateGroups, graphDataEntry.groups.find((group) => group.id === "main")],
-      edges: [...graphDataEntry.edges, ...duplicateEdges]
-    };
-
-    const cgiFileEntry : cfgFile = {
-      graphId: cfg_index,
-      fileName : fileName,
-      fileHandle: fileHandle
-    }
-
-    const cgiFiles = [...get().cgiFiles];
-    cgiFiles[cfg_index] = cgiFileEntry;
-
-    set({
-      graphData: [..._graphData.slice(0, cfg_index), newGraphDataEntry, ..._graphData.slice(cfg_index + 1)],
-      cgiFiles
-    }) 
-  },
-  showProcessNodes: (graphId: number, selectedMode: string) => {
+  setSelectedMode: (graphId: number, mode: string) => {
 
     const isProcessDuplicate = (id: string) => /_process_\d+$/.test(id);
     let activeNodeIds: string[] = [];
@@ -434,19 +356,19 @@ const useStore = create<AppState>((set, get) => ({
     const graphDataEntry = get().graphData[graphId];
 
     if (graphDataEntry.processes.length === 0) {
-      window.alert("No process information loaded for graph " + graphId + "! Please load the corresponding .cgi-file.");
+      window.alert("No process information loaded for graph " + graphId + "! Please load the corresponding \"<program-name>_cgi.json\" file.");
       return;
     }
 
     // 1. mode: overview (normal CFG)
-    if (selectedMode === "overview") {
+    if (mode === "overview") {
       activeNodeIds = graphDataEntry.nodes.filter((node) => !isProcessDuplicate(node.id)).map((node) => node.id);
       activeEdgeIds = graphDataEntry.edges.filter((edge) => !isProcessDuplicate(edge.id)).map((edge) => edge.id);
       activeGroupIds = graphDataEntry.groups.filter((group) => !isProcessDuplicate(group.id)).map((group) => group.id);
     } 
 
     // 2. mode: side-by-side (all processes are visualized next to each other)
-    else if (selectedMode === "side-by-side") {
+    else if (mode === "side-by-side") {
       activeNodeIds = graphDataEntry.nodes.filter((node) => isProcessDuplicate(node.id)).map((node) => node.id);
       activeEdgeIds = graphDataEntry.edges.filter((edge) => isProcessDuplicate(edge.id)).map((edge) => edge.id);
       activeGroupIds = graphDataEntry.groups.filter((group) => isProcessDuplicate(group.id)).map((group) => group.id);
@@ -454,9 +376,9 @@ const useStore = create<AppState>((set, get) => ({
 
     // 3. mode: RankX (only the selected process is visualized) 
     else { 
-      const selectedProcess = graphDataEntry.processes.find((process) => process.mpi_rank === Number(selectedMode));
+      const selectedProcess = graphDataEntry.processes.find((process) => process.mpi_rank === Number(mode));
       if (!selectedProcess) {
-        console.error(`Process with rank ${selectedMode} not found.`);
+        console.error(`Process with rank ${mode} not found.`);
         return;
       }
       const suffix = `_process_${selectedProcess.mpi_rank}`;
@@ -491,15 +413,95 @@ const useStore = create<AppState>((set, get) => ({
     }
     });
 
-    set({
+    set({ selectedMode: mode,
       graphData: get().graphData.map((data) => {
         if (data.graphId !== graphId) {
           return data;
         }
         return { ...data, nodes: activeNodes, edges: activeEdges, groups: activeGroups};
-      }),
-    });
-    
+      })
+     });
+  },
+  setMaxNodeHeight: (height: number) => {
+    set({ maxNodeHeight: height });
+  },
+  setMaxNodeWidth: (width: number) => {
+    set({ maxNodeWidth: width });
+  },
+  loadData: (fileName : string, graphNodes : [], graphEdges : [], fileHandle : FileSystemFileHandle) => {
+
+    if(fileName == undefined || graphNodes.length == 0){
+      console.error("Fehler beim Einlesen der Graphdaten von " + fileName + " in den Zustandsspeicher.")
+      return false;
+    }
+
+    let graphId = get().graphData.length;
+
+      const _fileName : cfgFile = {graphId: graphId, fileName: fileName, fileHandle: fileHandle};
+
+      // lineare Sortierung von Knotendaten und Hierarchie
+      const { data, groups } = process_graph_data(graphNodes);
+
+      let nodeIds = data.map((nd) => nd.id);
+      let edges : Edge[] = [];
+      graphEdges.forEach((edg : Edge) => {
+        if(nodeIds.includes(edg.source) && nodeIds.includes(edg.target)) {
+          edges.push(edg);
+        }
+      })
+
+      const graphData : graphData = {
+        graphId : graphId,
+        nodes : data,
+        groups : groups,
+        edges : edges, 
+        processes : []
+      }
+
+      let cfgData_arr = get().graphData.concat(graphData);
+      let cfgFile_arr = get().cfgFiles.concat(_fileName);
+
+    set({
+      cfgFiles : cfgFile_arr,
+      graphData: cfgData_arr,
+      selectedMode: "overview"
+    }) 
+  },
+  addProcessInformation: (fileName : string, processes : process[], fileHandle : FileSystemFileHandle) => {
+
+    // 1. search in cfgFile_arr for filename (program name)
+    let cfg_index = get().cfgFiles.findIndex(file => (file.fileName.slice(0, file.fileName.length-9) === fileName.slice(0, fileName.length-9)));
+
+    // 2. duplicate nodes, edges and groups for process-visualization
+    const graphDataEntry = get().graphData[cfg_index];
+    const { duplicateNodes, duplicateGroups, duplicateEdges } = duplicateProcessComponents(graphDataEntry.nodes, graphDataEntry.groups, graphDataEntry.edges, processes);
+
+    // 3. add cgi data to corresponding graphData entry
+    let _graphData = get().graphData;
+    let _graphDataEntry = _graphData[cfg_index];
+
+    const newGraphDataEntry = {
+      ..._graphDataEntry,
+      processes: processes,
+      nodes: [...graphDataEntry.nodes, ...duplicateNodes],
+      groups: [...graphDataEntry.groups.filter((group) => group.id !== "main"), ...duplicateGroups, graphDataEntry.groups.find((group) => group.id === "main")],
+      edges: [...graphDataEntry.edges, ...duplicateEdges]
+    };
+
+    const cgiFileEntry : cfgFile = {
+      graphId: cfg_index,
+      fileName : fileName,
+      fileHandle: fileHandle
+    }
+
+    const cgiFiles = [...get().cgiFiles];
+    cgiFiles[cfg_index] = cgiFileEntry;
+
+    set({
+      graphData: [..._graphData.slice(0, cfg_index), newGraphDataEntry, ..._graphData.slice(cfg_index + 1)],
+      cgiFiles,
+      selectedMode: "overview"
+    }) 
   },
   updateData: (graphId: number, graphNodes : Node[], graphEdges : Edge[], graphProcesses : process[]) => {
   
@@ -540,13 +542,18 @@ const useStore = create<AppState>((set, get) => ({
     const cfgFile_arr = get().cfgFiles.map(file =>
       file.graphId === Number(graphId) ? { ...file, fileName } : file
     );
+    const cgiFile_arr = get().cgiFiles.map(file =>
+      file?.graphId === Number(graphId) ? { ...file, fileName } : file
+    );
     set({
-      cfgFiles: cfgFile_arr
+      cfgFiles: cfgFile_arr,
+      cgiFiles: cgiFile_arr
     });
   },
   removeData: (graphId : number) => {
     let cfgFile_arr = get().cfgFiles.filter(file => file.graphId !== graphId);
     let graphData_arr = get().graphData.filter(data => data.graphId !== graphId);
+    let cgiFile_arr = get().cgiFiles.filter(file => file.graphId !== graphId);
 
     cfgFile_arr = cfgFile_arr.map((file, index) => {
       file.graphId = index;
@@ -556,8 +563,15 @@ const useStore = create<AppState>((set, get) => ({
       data.graphId = index;
       return data;
     });
+    cgiFile_arr = cgiFile_arr.map((file, index) => {
+      file.graphId = index;
+      return file;
+    });
+
+
     set({
       cfgFiles: cfgFile_arr,
+      cgiFiles: cgiFile_arr,
       graphData: graphData_arr
     });
   },
@@ -611,8 +625,7 @@ const useStore = create<AppState>((set, get) => ({
             nodes: changed_nodes,
             groups: data.groups,
             edges: data.edges,
-            processes: data.processes,
-            duplicates_calculated: data.duplicates_calculated
+            processes: data.processes
           }
           return new_data;
         }

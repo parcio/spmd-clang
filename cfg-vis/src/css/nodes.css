@@ -1,10 +1,18 @@
 
 .cfg-node {
+  box-sizing: border-box;
   border: none;
+  min-width: 0;
   padding: 10px;
   border-radius: 5px;
   background: #22272e;
   box-shadow: 3px 3px 2px 1px rgba(130, 130, 130, 0.137);
+  overflow: hidden;
+}
+
+.cfg-node > div {
+  min-width: 0;
+  min-height: 0;
 }
 
 .cfg-node label {
@@ -76,27 +84,27 @@ button.extend-node-from-function {
   display: none !important;
 }
 
-tbody.scroll {
-  white-space: normal;
-  display: block;
-  max-height: 100px;
-  max-width: fit-content;
-  overflow-y: auto;
-  font-size: 7pt;
-  background: #22272e;
+.code-segment {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: auto;
 }
 
-tbody.normal {
+.code-segment table {
+  width: max-content;
+  max-width: 100%;
+}
+
+.code-segment tbody {
   white-space: normal;
   display: block;
-  max-height: fit-content;
-  max-width: fit-content;
+  max-width: 100%;
   font-size: 7pt;
   background: #22272e;
 }
 
 tr,td {
-  line-height: 0px;
+  line-height: 1.4;
   color: #bdb7b7;
   background-color: #22272e;
 }
@@ -114,14 +122,13 @@ td:nth-child(3) {
 pre {
   display: flex;
   font-family: monospace;
-  white-space: normal;
+  white-space: pre;
   margin: 0em 0;
-  max-height: 14px;
-  max-width: fit-content;
+  max-width: none;
 }
 
 code.language-cpp { 
-  white-space: normal;
+  white-space: pre;
   background-color: #22272e
 }
 
@@ -142,4 +149,3 @@ code.language-cpp {
 ::-webkit-scrollbar-thumb:hover {
   background: #555; 
 }
-

@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-unused-vars
+
 import React, {
   useCallback,
   useEffect,
@@ -24,19 +24,15 @@ import GraphControls from "./controls/GraphControls.jsx";
 
 import "reactflow/dist/style.css";
 import "../css/nodes.css";
+import "../css/App.css";
 import { useParams } from "react-router-dom";
 import BridgeEdge from "./edges/BridgeEdge";
 import { findFunctionData } from "./edges/edgeHandler";
 
-import hljs from 'highlight.js';
 import "highlight.js/styles/github-dark.css";
-import cpp from 'highlight.js/lib/languages/cpp';
 
 //import TestELKLayouts from "./TestELKLayouts"
 //import TestDagreAndEdges from "./TestDagreAndEdges";
-
-hljs.registerLanguage('cpp', cpp);
-
 
 const nodeTypes = {
   "cfg-node": CFGNode,
@@ -57,12 +53,11 @@ const selector = (state) => ({
   updateNodeState: state.updateNodeState,
   addBridgeEdge: state.addBridgeEdge,
   deleteBridgeEdge: state.deleteBridgeEdge,
-  showProcessNodes: state.showProcessNodes,
   selectedMode: state.selectedMode
 });
 
 function Flow() {
-  const { graphData, onNodesChange, updateNodeState, addBridgeEdge, deleteBridgeEdge, showProcessNodes, selectedMode } = useStore(useShallow(selector));
+  const { graphData, onNodesChange, updateNodeState, addBridgeEdge, deleteBridgeEdge, selectedMode } = useStore(useShallow(selector));
   let { graphId } = useParams();
 
   const currentGraph = graphData?.[graphId];
@@ -74,18 +69,10 @@ function Flow() {
     return currentGraph.processes.map((process) => process.mpi_rank);
   }, [currentGraph?.processes]);
 
-  useEffect(() => {
-    showProcessNodes(Number(graphId), selectedMode);
-  }, [graphId, selectedMode, showProcessNodes]);
-
 
   const nodes = [...currentGraph.nodes].reverse(); // damit parentNodes childNodes nicht verdecken
   const edges = currentGraph.edges;
   const groups = currentGraph.groups;
-
-  useEffect(() => {
-    hljs.highlightAll();
-  }, [currentGraph]);
 
   // Collapse all functions
   const handleCollapseAll = useCallback(() => {
@@ -140,7 +127,7 @@ function Flow() {
 
 // , background: "#ECF2F8"
   return (
-    <div style={{ width: "100vw", height: "100vh"}}>
+    <div style={{ width: "100%", height: "100%"}}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -161,8 +148,8 @@ function Flow() {
           handleCollapseAll={handleCollapseAll}
           handleExpandAll={handleExpandAll}
         />
-        <Controls position={"bottom-left"} style={{ marginBottom: 70 + "pt", marginLeft: 180 + "pt"}}/>
-        <MiniMap zoomable pannable position={"bottom-left"} style={{ marginBottom: 68 + "pt"}}/>
+        <Controls position={"bottom-left"} style={{ marginBottom: 20 + "pt", marginLeft: 20 + "pt"}}/>
+        <MiniMap zoomable pannable position={"bottom-left"} style={{ marginBottom: 10 + "pt"}}/>
         <Background variant="" gap={20} size={1.5} />
       </ReactFlow>
     </div>

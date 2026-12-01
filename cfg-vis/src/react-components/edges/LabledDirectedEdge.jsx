@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 // eslint-disable-next-line no-unused-vars
 import { BaseEdge, useStore, getStraightPath, getSmoothStepPath, getSimpleBezierPath, getBezierPath, EdgeLabelRenderer, useEdges, MarkerType } from 'reactflow';
 import { getEdgeParams } from './utils';
-import { color } from 'd3';
 
 // eslint-disable-next-line react/prop-types
 export default function LabledDirectedEdge({ id, source, target, markerEnd, style, label }) {

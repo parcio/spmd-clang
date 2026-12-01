@@ -27,8 +27,7 @@ export type graphData = {
     nodes : Node[],
     groups : hierarchyNode[],
     edges : Edge[],
-    processes : process[],
-    duplicates_calculated: boolean
+    processes : process[]
 }
 
 export type functionDimension = {

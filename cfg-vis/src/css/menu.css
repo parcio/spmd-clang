@@ -105,6 +105,7 @@ form[action$="destroy"] button {
 
 #sidebar {
   width: 22rem;
+  flex: 0 0 auto;
   min-width: 16rem;
   max-width: 40rem;
   resize: horizontal;
@@ -280,8 +281,8 @@ i {
 
 #detail {
   flex: 1;
+  min-width: 0;
   padding: 2rem 4rem;
-  width: 100%;
 }
 
 #detail.loading {

@@ -5,7 +5,7 @@ import { getNodeDimension } from './layout_util';
 import { useShallow } from 'zustand/react/shallow';
 import { useReactFlow } from 'reactflow';
 import { useParams } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 const selector = (state) => ({
     graphData: state.graphData,
@@ -16,10 +16,12 @@ const selector = (state) => ({
     selectedMode: state.selectedMode,
     selectedLayout: state.selectedLayout,
     autoLayout: state.autoLayout,
-    setSelectedLayout: state.setSelectedLayout
+    setSelectedLayout: state.setSelectedLayout,
+    maxNodeWidth: state.maxNodeWidth,
+    maxNodeHeight: state.maxNodeHeight
   })
 
-function calculateDagreLayout(groupNodes, groupEdges, direction) {
+function calculateDagreLayout(groupNodes, groupEdges, direction, maxNodeWidth, maxNodeHeight) {
     const g = new Dagre.graphlib.Graph({compound:true}).setDefaultEdgeLabel(() => ({}));
 
     g.setGraph(
@@ -32,7 +34,7 @@ function calculateDagreLayout(groupNodes, groupEdges, direction) {
     );
 
     groupNodes.forEach((node) => {
-        const { width, height } = getNodeDimension(node);
+        const { width, height } = getNodeDimension(node, maxNodeWidth, maxNodeHeight);
         g.setNode(node.id, { width, height })
     });
 
@@ -48,13 +50,16 @@ function calculateDagreLayout(groupNodes, groupEdges, direction) {
                 position: {
                     x: g.node(node.id).x - g.node(node.id).width/2,
                     y: g.node(node.id).y  - g.node(node.id).height/2
-                }})
+                },
+                width: g.node(node.id).width,
+                height: g.node(node.id).height
+            });
     });
 
     return layoutedNodes;
 }
 
-export const dagreLayoutHandler = (groups, edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, direction) => {
+export const dagreLayoutHandler = (groups, edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, direction, maxNodeWidth, maxNodeHeight) => {
 
     const graphId = Number(window.location.pathname.replace("/graphs/",""));
     let groupNumber = 0; 
@@ -72,7 +77,7 @@ export const dagreLayoutHandler = (groups, edges, setNodes, getBoundingBoxAndAdj
             .filter((node) => !node.hidden);
 
         const groupEdges = getGroupEdges(graphId, curGroup, edges);
-        const layoutedNodes = calculateDagreLayout(curGroup, groupEdges, direction);
+        const layoutedNodes = calculateDagreLayout(curGroup, groupEdges, direction, maxNodeWidth, maxNodeHeight);
 
         if(groupNumber < mainProgrammIndex) {
             setNodes(graphId, mergeNodes(graphId, getBoundingBoxAndAdjustedChildren(graphId, layoutedNodes)));
@@ -86,20 +91,21 @@ export const dagreLayoutHandler = (groups, edges, setNodes, getBoundingBoxAndAdj
 
 export default function Dagre_Layout() {
 
-    const { graphData, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, selectedMode, selectedLayout, setSelectedLayout, autoLayout } = useStore(useShallow(selector));
+    const { graphData, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, selectedMode, selectedLayout, setSelectedLayout, autoLayout, maxNodeWidth, maxNodeHeight } = useStore(useShallow(selector));
     const { graphId } = useParams();
     const { fitView } = useReactFlow();
+    const currentGraph = graphData[graphId];
+    const nodeVisibility = currentGraph?.nodes.map((node) => `${node.id}:${Boolean(node.hidden)}`).join('|');
 
     useEffect(() => {
-        const selected = selectedLayout === 'dagre' || !selectedLayout;
+        const selected = (selectedLayout === 'dagre') || !selectedLayout;
         
-        // Nur ausführen wenn autoLayout aktiv ist, das richtige Layout ausgewählt ist und noch nicht ausgeführt wurde
         if(autoLayout && selected) {
-            dagreLayoutHandler(graphData[graphId].groups, graphData[graphId].edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, 'TB');
+            dagreLayoutHandler(currentGraph.groups, currentGraph.edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, 'TB', maxNodeWidth, maxNodeHeight);
             window.requestAnimationFrame(() => fitView());
         }
     
-    }, [autoLayout, selectedLayout, selectedMode, graphId])
+    }, [autoLayout, selectedLayout, selectedMode, graphId, maxNodeWidth, maxNodeHeight, nodeVisibility])
 
     return (
         <button 
@@ -117,7 +123,7 @@ export default function Dagre_Layout() {
           }} 
           onClick={() => {
             setSelectedLayout("dagre");
-            dagreLayoutHandler(graphData[graphId].groups, graphData[graphId].edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, 'TB');
+            dagreLayoutHandler(graphData[graphId].groups, graphData[graphId].edges, setNodes, getBoundingBoxAndAdjustedChildren, mergeNodes, getGroupEdges, 'TB',  maxNodeWidth, maxNodeHeight);
             window.requestAnimationFrame(() => fitView());
           }}
         >

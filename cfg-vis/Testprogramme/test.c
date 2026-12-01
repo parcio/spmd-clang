@@ -51,6 +51,7 @@ void run_iteration()
 
 void calculate()
 {
+    printf("Hallo Luke! <3 Ich liebe dich ")
     char running = 1;
     int iter = 0;
     while(running) {

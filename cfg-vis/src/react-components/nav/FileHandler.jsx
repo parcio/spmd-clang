@@ -12,7 +12,7 @@ const selector = (state) => ({
   removeData: state.removeData,
   cgiFiles: state.cgiFiles,
   selectedMode: state.selectedMode,
-  showProcessNodes: state.showProcessNodes
+  setSelectedMode: state.setSelectedMode
 });
 
 const options = {
@@ -32,7 +32,7 @@ export default function FileHandler() {
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
   let { graphId } = useParams();
-  const { loadData, addProcessInformation, updateData, cfgFiles, rename, removeData, cgiFiles, selectedMode, showProcessNodes } = useStore(useShallow(selector));
+  const { loadData, addProcessInformation, updateData, cfgFiles, rename, removeData, cgiFiles, selectedMode, setSelectedMode } = useStore(useShallow(selector));
 
   const selectedGraph = graphId ? cfgFiles[graphId] : null;
   const hasSelectedGraph = Boolean(selectedGraph);
@@ -43,11 +43,16 @@ export default function FileHandler() {
 
         // check if file contains cfg or cgi information
         if (file.name.includes("_cfg.")) {
+
+          if(cfgFiles.find(existingFile => existingFile.fileName === file.name)) {
+            alert("The data file " + file.name + " was already loaded. Please delete or rename the existing file before loading it again.")
+            return false;
+          }
           // rückparsen in JSON
           const graph = JSON.parse(content);
           if(!graph) {
             console.error("Daten der Datei " + file.name + " konnten nicht in JSON-Format geparsed werden.");
-            return;
+            return false;
           }
 
           // Multiedges behandeln und unverbundene Knoten entfernen
@@ -67,6 +72,12 @@ export default function FileHandler() {
       }
 
       if (file.name.includes("_cgi.")) {
+
+        if(cgiFiles.find(existingFile => existingFile?.fileName === file.name)) {
+            alert("The data file " + file.name + " was already loaded. Please delete or rename the existing file before loading it again.")
+            return false;
+        }
+
         const parsed = JSON.parse(content);
         const processes = Array.isArray(parsed?.processes) ? parsed.processes : [];
 
@@ -82,6 +93,8 @@ export default function FileHandler() {
   };
 
   const handleClick = async () => {
+
+    // supported by Edge and Chrome
     if (typeof window.showOpenFilePicker === "function") {
       try {
         const fileHandles = await window.showOpenFilePicker(options);
@@ -98,9 +111,10 @@ export default function FileHandler() {
       }
       return;
     }
-
-    // Firefox and other browsers without the File System Access API use a standard file input.
-    fileInputRef.current?.click();
+    else {
+      // Fallback for Firefox
+      fileInputRef.current?.click();
+    }
   };
 
   const handleInputChange = async (event) => {
@@ -154,7 +168,7 @@ export default function FileHandler() {
     updateData(Number(graphId), graph.nodes, edgesSinMultiedges, processes);
 
     // only show the nodes of the selected mode after reloading
-    showProcessNodes(Number(graphId), selectedMode);
+    setSelectedMode(Number(graphId), selectedMode);
   };  
 
   return (
@@ -223,4 +237,3 @@ export default function FileHandler() {
     </div>
   );
 }
-

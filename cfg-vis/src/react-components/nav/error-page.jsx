@@ -12,13 +12,10 @@ export default function ErrorPage() {
 
   return (
     <div id="error-page">
-      <h1>Oops!</h1>
-      <p>Sorry, an unexpected error has occurred.</p>
-      <p>
-        <i>{error.statusText || error.message}</i>
-      </p>
+      <h1>Page Reload</h1>
+      <p>A page reload clears the temporarily stored graph data. The application must be restarted.</p>
       <button type="button" onClick={handleClick}>
-           Zurück zum Anfang
+           Restart Application
       </button>
     </div>
   );

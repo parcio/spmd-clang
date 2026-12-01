@@ -16,7 +16,9 @@ const selector = (state) => ({
   autoLayout : state.autoLayout,
   selectedMode: state.selectedMode,
   selectedLayout : state.selectedLayout,
-  setSelectedLayout: state.setSelectedLayout
+  setSelectedLayout: state.setSelectedLayout,
+  maxNodeWidth: state.maxNodeWidth,
+  maxNodeHeight: state.maxNodeHeight
 });
 
 
@@ -42,7 +44,9 @@ export const getLayoutedElementsFromElk = (
     edges,
     options,
     variableRankSpacing,
-    start
+    start,
+    maxNodeWidth,
+    maxNodeHeight
   ) => {
     const graphId = Number(window.location.pathname.replace("/graphs/", ""));
 
@@ -53,7 +57,7 @@ export const getLayoutedElementsFromElk = (
       .map((node) => nodes[node.index])
       .filter((node) => !node.hidden)
       .map((nd) => {
-        const { width, height } = getNodeDimension(nd);
+        const { width, height } = getNodeDimension(nd, maxNodeWidth, maxNodeHeight);
         if (variableRankSpacing && height > maxHeight) maxHeight = height;
         // Stelle sicher dass die echten Dimensionen in den Knoten gesetzt sind für ELK
         return { ...nd, width, height, children: [] };     // don't let ELKjs relayout children
@@ -99,7 +103,9 @@ export const getLayoutedElementsFromElk = (
           edges,
           options,
           variableRankSpacing,
-          start
+          start,
+          maxNodeWidth,
+          maxNodeHeight
         );
       } else {
         setNodes(graphId, mergeNodes(graphId, children));
@@ -121,7 +127,9 @@ export default function ELK_Layout() {
     autoLayout,
     selectedMode,
     selectedLayout,
-    setSelectedLayout
+    setSelectedLayout,
+    maxNodeWidth,
+    maxNodeHeight
   } = useStore(useShallow(selector));
   const { elkLayoutHandler } = getLayoutedElementsFromElk(
     getGroupEdges,
@@ -133,27 +141,31 @@ export default function ELK_Layout() {
   const { graphId } = useParams();
   const { fitView } = useReactFlow();
   const [variableRankSpacing, setVariableRankSpacing] = useState(false);
+  const currentGraph = graphData[graphId];
+  const nodeVisibility = currentGraph?.nodes.map((node) => `${node.id}:${Boolean(node.hidden)}`).join('|');
 
   const handleChange = () => {
     setVariableRankSpacing(!variableRankSpacing);
   };
 
   useEffect(() => {
-    const selected = selectedLayout === "elk-layered" || "elk-tree";
+    const selected = (selectedLayout === "elk-layered") || (selectedLayout === "elk-tree");
     if(autoLayout && selected) {
       const algorithm = selectedLayout === 'elk-tree' ? 'org.eclipse.elk.mrtree' : 'org.eclipse.elk.layered';
       
       elkLayoutHandler(
-        graphData[graphId].groups,
+        currentGraph.groups,
         0,
-        graphData[graphId].edges,
+        currentGraph.edges,
         { "elk.algorithm": algorithm, "elk.direction": "DOWN" },
         variableRankSpacing,
-        performance.now()
+        performance.now(),
+        maxNodeWidth,
+        maxNodeHeight
       );
       window.requestAnimationFrame(() => fitView());
     }
-  }, [autoLayout, selectedLayout, selectedMode, graphId])
+  }, [autoLayout, selectedLayout, selectedMode, graphId, maxNodeWidth, maxNodeHeight, nodeVisibility])
 
   return (
     <>
@@ -173,12 +185,14 @@ export default function ELK_Layout() {
           }}
         onClick={() => {
           elkLayoutHandler(
-            graphData[graphId].groups,
+            currentGraph.groups,
             0,
-            graphData[graphId].edges,
+            currentGraph.edges,
             { "elk.algorithm": "org.eclipse.elk.layered", "elk.direction": "DOWN" },
             variableRankSpacing,
-            performance.now()
+            performance.now(),
+            maxNodeWidth,
+            maxNodeHeight
           );
           setSelectedLayout("elk-layered");
           window.requestAnimationFrame(() => fitView());
@@ -201,12 +215,14 @@ export default function ELK_Layout() {
           }}
         onClick={() => {
           elkLayoutHandler(
-            graphData[graphId].groups,
+            currentGraph.groups,
             0,
-            graphData[graphId].edges,
+            currentGraph.edges,
             { "elk.algorithm": "org.eclipse.elk.mrtree", "elk.direction": "DOWN" },
             variableRankSpacing,
-            performance.now()
+            performance.now(),
+            maxNodeWidth,
+            maxNodeHeight
           );
           setSelectedLayout("elk-tree");
           window.requestAnimationFrame(() => fitView());

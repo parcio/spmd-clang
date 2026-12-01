@@ -3,22 +3,26 @@ import Dagre_Layout from "../layout-algorithms/Dagre";
 import ELK_Layout from "../layout-algorithms/ELK";
 import useStore from "../../store";
 import { useShallow } from "zustand/react/shallow";
+import { useParams } from "react-router-dom";
 
 const selector = (state) => ({
-  selectedLayout: state.selectedLayout,
   autoLayout: state.autoLayout,
   selectedMode: state.selectedMode,
-  setSelectedLayout: state.setSelectedLayout,
   setAutoLayout: state.setAutoLayout,
   setSelectedMode: state.setSelectedMode,
+  maxNodeHeight: state.maxNodeHeight,
+  maxNodeWidth: state.maxNodeWidth,
+  setMaxNodeHeight: state.setMaxNodeHeight,
+  setMaxNodeWidth: state.setMaxNodeWidth,
 });
 
 export default function GraphControls({processRanks, handleCollapseAll, handleExpandAll}) {
-  const { selectedLayout, autoLayout, selectedMode, setSelectedLayout, setAutoLayout, setSelectedMode } = useStore(useShallow(selector));
+  const { autoLayout, selectedMode, setAutoLayout, setSelectedMode, maxNodeHeight, maxNodeWidth, setMaxNodeHeight, setMaxNodeWidth, } = useStore(useShallow(selector));
   const [menuPosition, setMenuPosition] = useState({ x: 290, y: 24 });
   const [dragging, setDragging] = useState(false);
   const [menuCollapsed, setMenuCollapsed] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
+  let { graphId } = useParams();
 
   const startDrag = (event) => {
     if (event.button !== 0) return;
@@ -34,7 +38,7 @@ export default function GraphControls({processRanks, handleCollapseAll, handleEx
     if (!dragging) return;
     setMenuPosition({
       x: Math.max(12, Math.min(window.innerWidth - 320, event.clientX - dragOffset.current.x)),
-      y: Math.max(12, Math.min(window.innerHeight - 260, event.clientY - dragOffset.current.y)),
+      y: Math.max(12, Math.min(window.innerHeight - 100, event.clientY - dragOffset.current.y)),
     });
   };
 
@@ -116,6 +120,43 @@ export default function GraphControls({processRanks, handleCollapseAll, handleEx
           </div>
           <div style={{ marginTop: "1rem" }}>
             <div style={{ fontSize: "12pt", fontWeight: 700, marginBottom: "0.75rem" }}>
+              Node Dimensions (px)
+            </div>
+            <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+              <label htmlFor="max-node-height">Max. height</label>
+              <input
+                id="max-node-height"
+                type="number"
+                min="10"
+                step="10"
+                value={maxNodeHeight}
+                onChange={(event) => {
+                  const value = event.target.valueAsNumber;
+                  if (Number.isFinite(value) && value > 0) {
+                    setMaxNodeHeight(value);
+                  } 
+                }}
+                style={{ width: "6rem" }}
+              />
+              <label htmlFor="max-node-width">Max. width</label>
+              <input
+                id="max-node-width"
+                type="number"
+                min="10"
+                step="10"
+                value={maxNodeWidth}
+                onChange={(event) => {
+                  const value = event.target.valueAsNumber;
+                  if (Number.isFinite(value) && value > 0) {
+                    setMaxNodeWidth(value);
+                  }
+                }}
+                style={{ width: "6rem" }}
+              />
+            </div>
+          </div>
+          <div style={{ marginTop: "1rem" }}>
+            <div style={{ fontSize: "12pt", fontWeight: 700, marginBottom: "0.75rem" }}>
               Process Information
             </div>
             <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
@@ -124,13 +165,13 @@ export default function GraphControls({processRanks, handleCollapseAll, handleEx
                 name="ranks"
                 id="ranks"
                 value={selectedMode}
-                onChange={(event) => setSelectedMode(event.target.value)}
+                onChange={(event) => setSelectedMode(Number(graphId), event.target.value)}
                 style={{ padding: "0.5rem", minWidth: "140px", fontSize: "1rem" }}
               >
                 <option value="overview">overview</option>
-                <option value="side-by-side">side-by-side</option>
+                <option value="side-by-side" disabled={processRanks.length === 0}>side-by-side</option>
                 {processRanks.map((rank) => (
-                  <option key={rank} value={rank}>
+                  <option key={rank} value={rank} disabled={processRanks.length === 0}>
                     {rank}
                   </option>
                 ))}

@@ -1,19 +1,15 @@
 import PropTypes from 'prop-types';
-import ExtendFunctionButton from './ExtendFunctionButton';
 import CodeLine from './CodeLine';
 
-function CodeSegment({ id, text }) {
-
-    let tableClass = "normal";
-    if(text.length > 5) { tableClass = "scroll"; }
+function CodeSegment({ text, maxHeight }) {
 
     return (
-        <div>
+        <div className="code-segment" style={{ maxHeight: `${Math.max(0, maxHeight - 42)}px` }}>
             { text.length > 0 && 
                 <table>
-                    <tbody className={tableClass}>
+                    <tbody>
                         {text.map((line, key) => {
-                            return <CodeLine id={id} line={line} key={key}/>
+                            return <CodeLine line={line} key={key}/>
                         })}
                     </tbody>
                 </table>
@@ -24,6 +20,7 @@ function CodeSegment({ id, text }) {
 }
 
 CodeSegment.propTypes = {
+    maxHeight: PropTypes.number.isRequired,
     text : PropTypes.arrayOf(PropTypes.shape({
         no : PropTypes.number.isRequired,
         content : PropTypes.string,
@@ -32,5 +29,5 @@ CodeSegment.propTypes = {
         }
     ))
 }
-// 
+
 export default CodeSegment;
